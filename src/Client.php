@@ -4,60 +4,49 @@ namespace JordJD\GitHubStatusApi;
 
 use Carbon\Carbon;
 use JordJD\GitHubStatusApi\Enums\GitHubStatus;
-use IvoPetkov\HTML5DOMDocument;
 
 class Client
 {
-    const GITHUB_STATUS_URL = 'https://status.github.com/messages';
+    const GITHUB_STATUS_URL = 'https://www.githubstatus.com/api/v2/status.json';
 
-    const CLASS_TO_STATUS_MAP = [
-        'good' => GitHubStatus::GOOD,
-        'major' => GitHubStatus::MAJOR,
+    const INDICATOR_TO_STATUS_MAP = [
+        'none' => GitHubStatus::GOOD,
         'minor' => GitHubStatus::MINOR,
+        'major' => GitHubStatus::MAJOR,
+        'critical' => GitHubStatus::MAJOR,
     ];
+
+    private $statusFetcher;
+
+    public function __construct(callable $statusFetcher = null)
+    {
+        $this->statusFetcher = $statusFetcher;
+    }
 
     public function status(Carbon $datetime = null)
     {
-        if ($datetime === null) {
-            $datetime = Carbon::now();
+        if ($datetime !== null && !$datetime->isToday()) {
+            return GitHubStatus::UNKNOWN;
         }
 
-        $dom = $this->getDomDocument($datetime);
+        $response = $this->statusFetcher
+            ? call_user_func($this->statusFetcher)
+            : @file_get_contents(self::GITHUB_STATUS_URL);
 
-        $timeElements = $dom->querySelectorAll('time');
-
-        /** @var HTML5DOMDocument $timeElement*/
-        foreach($timeElements as $timeElement) {
-
-            $timeElementDatetime = Carbon::parse($timeElement->getAttribute('datetime'));
-
-            if ($datetime >= $timeElementDatetime) {
-
-                $class = $timeElement->parentNode->attributes->getNamedItem('class')->textContent;
-                $classParts = explode(' ', $class);
-
-                foreach($classParts as $classPart) {
-
-                    if (array_key_exists($classPart, self::CLASS_TO_STATUS_MAP)) {
-                        return self::CLASS_TO_STATUS_MAP[$classPart];
-                    }
-
-                }
-
-                return GitHubStatus::UNKNOWN;
-            }
-
+        if (!is_string($response)) {
+            return GitHubStatus::UNKNOWN;
         }
-    }
 
-    private function getDomDocument(Carbon $datetime)
-    {
-        $url = self::GITHUB_STATUS_URL.'/'.$datetime->format('Y-m-d');
-        $html = file_get_contents($url);
+        $statusResponse = json_decode($response, true);
 
-        $dom = new HTML5DOMDocument();
-        $dom->loadHTML($html);
+        if (!is_array($statusResponse) || empty($statusResponse['status']['indicator'])) {
+            return GitHubStatus::UNKNOWN;
+        }
 
-        return $dom;
+        $indicator = $statusResponse['status']['indicator'];
+
+        return array_key_exists($indicator, self::INDICATOR_TO_STATUS_MAP)
+            ? self::INDICATOR_TO_STATUS_MAP[$indicator]
+            : GitHubStatus::UNKNOWN;
     }
 }
