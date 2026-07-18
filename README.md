@@ -1,16 +1,12 @@
 # PHP GitHub Status API
 
-[![Build Status](https://travis-ci.com/Jord-JD/php-github-status-api.svg?branch=master)](https://travis-ci.com/Jord-JD/php-github-status-api)
-
----
-
-⚠️ **Warning:** As of 11th December 2018, GitHub have deprecated the status page that this package parses, so current status information may not be up-to-date. More information: https://blog.github.com/2018-12-11-introducing-the-new-github-status-site/
-
----
+[![Tests](https://github.com/Jord-JD/php-github-status-api/actions/workflows/tests.yml/badge.svg)](https://github.com/Jord-JD/php-github-status-api/actions/workflows/tests.yml)
 
 This package provides a way to programmatically determine if GitHub is working 
-well, or experiencing issues.
-Both the current status and historical statuses can be looked up by date.
+well, or experiencing issues. It uses GitHub's current Statuspage API.
+
+The replacement API does not provide the historical feed used by older package
+versions. Passing a past date therefore returns `GitHubStatus::UNKNOWN`.
 
 <p align="center">
     <img height="500" src="https://user-images.githubusercontent.com/650645/49678157-77f06f00-fa7a-11e8-857c-0586751a3540.png" />

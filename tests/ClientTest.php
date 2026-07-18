@@ -2,45 +2,50 @@
 
 namespace JordJD\GitHubStatusApi;
 
-use JordJD\GitHubStatusApi\Client;
+use Carbon\Carbon;
 use JordJD\GitHubStatusApi\Enums\GitHubStatus;
 use PHPUnit\Framework\TestCase;
 
 class ClientTest extends TestCase
 {
-    public function testStatusShouldReturnGood()
+    /**
+     * @dataProvider statusIndicatorProvider
+     */
+    public function testStatusIndicatorsAreMapped($indicator, $expectedStatus)
     {
-        $mockedClient = $this->createMock(Client::class);
-        $mockedClient->method('status')
-            ->willReturn(GitHubStatus::GOOD);
+        $client = new Client(function () use ($indicator) {
+            return json_encode(['status' => ['indicator' => $indicator]]);
+        });
 
-        $this->assertSame(GitHubStatus::GOOD, $mockedClient->status());
+        $this->assertSame($expectedStatus, $client->status());
     }
 
-    public function testStatusShouldReturnMinor()
+    public function statusIndicatorProvider()
     {
-        $mockedClient = $this->createMock(Client::class);
-        $mockedClient->method('status')
-            ->willReturn(GitHubStatus::MINOR);
-
-        $this->assertSame(GitHubStatus::MINOR, $mockedClient->status());
+        return [
+            ['none', GitHubStatus::GOOD],
+            ['minor', GitHubStatus::MINOR],
+            ['major', GitHubStatus::MAJOR],
+            ['critical', GitHubStatus::MAJOR],
+            ['unrecognised', GitHubStatus::UNKNOWN],
+        ];
     }
 
-    public function testStatusShouldReturnMajor()
+    public function testInvalidResponsesReturnUnknown()
     {
-        $mockedClient = $this->createMock(Client::class);
-        $mockedClient->method('status')
-            ->willReturn(GitHubStatus::MAJOR);
+        $client = new Client(function () {
+            return 'not-json';
+        });
 
-        $this->assertSame(GitHubStatus::MAJOR, $mockedClient->status());
+        $this->assertSame(GitHubStatus::UNKNOWN, $client->status());
     }
 
-    public function testStatusShouldReturnUnknown()
+    public function testHistoricalDatesReturnUnknown()
     {
-        $mockedClient = $this->createMock(Client::class);
-        $mockedClient->method('status')
-            ->willReturn(GitHubStatus::UNKNOWN);
+        $client = new Client(function () {
+            return json_encode(['status' => ['indicator' => 'none']]);
+        });
 
-        $this->assertSame(GitHubStatus::UNKNOWN, $mockedClient->status());
+        $this->assertSame(GitHubStatus::UNKNOWN, $client->status(Carbon::parse('2018-12-06 17:00')));
     }
 }
